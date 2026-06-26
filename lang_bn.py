@@ -347,9 +347,13 @@ _BENIGN_SELF_HELP = [
 _SHARE_CUES = [
     "share", "can i share", "should i share", "is it safe to share",
     "share my", "sharing my", "শেয়ার করি", "শেয়ার করব",
+    # Past-tense forms: "I shared my OTP" = credential already disclosed → phishing
+    "shared my", "i shared", "shared the",
 ]
 _ASKED_FOR = [
     "asked for", "asking for", "demand", "demanded", "demanded my",
+    # Indirect-request forms: "told me to read my OTP", "asking me to share"
+    "told me to", "asking me to", "told to read",
     "চাইছে", "চাইল", "চেয়েছে", "চেয়েছিল", "চাইল আমার",
 ]
 
@@ -446,6 +450,9 @@ NEGATION_MARKERS = [
     "do not", "don't", "dont", "never", "won't", "wont", "should not", "must not",
     "avoid sharing", "without sharing", "do not share", "never share", "avoid",
     "no one", "nobody",
+    # Past-tense negation (guards against "I did not share" / "I have not shared"
+    # being wrongly flagged when "shared my" is in _SHARE_CUES)
+    "did not share", "have not shared", "haven't shared", "has not shared",
 ]
 
 # Imperative / request verbs that turn a credential noun into a REQUEST (forbidden).

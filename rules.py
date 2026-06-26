@@ -110,6 +110,7 @@ def _extract_signals(complaint: str) -> Signals:
         s.flags.add("payment_failed")
     if any_in(["wrong number", "wrong person", "wrong account", "by mistake",
                "reverse", "sent to wrong", "mistakenly", "wrong recipient",
+               "wrong target", "wrong wallet",
                "pathaisi", "pathaise", "pathaichi"]):
         s.flags.add("wrong_transfer")
     if any_in(["refund", "money back", "changed my mind", "return my", "ferot"]):
@@ -218,6 +219,10 @@ def _select_transaction(history: list[Transaction], s: Signals, case_type: str):
     scored = sorted(((t, _score(t, s, case_type)) for t in candidates),
                     key=lambda p: p[1], reverse=True)
     if scored[0][1] < SELECT_THRESHOLD:
+        # Single-candidate exception: one transaction, type+status minimum (5/10 = 0.5).
+        # No ambiguity is possible so the normal margin check is skipped.
+        if len(candidates) == 1 and scored[0][1] >= 0.45:
+            return scored[0][0], False
         return None, False
     if len(scored) > 1 and (scored[0][1] - scored[1][1]) < AMBIGUOUS_MARGIN:
         cp0 = tu.normalize_counterparty(scored[0][0].counterparty)
@@ -245,8 +250,10 @@ def _established_recipient(history: list[Transaction], txn: Transaction) -> bool
 
 def _find_duplicate(history: list[Transaction], s: Signals):
     """Same amount + same counterparty + BOTH completed -> SECOND is suspected duplicate.
+    Covers both payment and transfer types (double-click on either flow).
     If either leg is failed/reversed, it is NOT a duplicate charge (returns None)."""
-    payments = [t for t in history if (t.type or "").lower() == "payment" and t.amount is not None]
+    payments = [t for t in history
+                if (t.type or "").lower() in ("payment", "transfer") and t.amount is not None]
     for i in range(len(payments)):
         for j in range(i + 1, len(payments)):
             a, b = payments[i], payments[j]
@@ -389,6 +396,25 @@ def analyze_ticket_rule_based(ticket: TicketRequest) -> AnalysisResponse:
             reasons += ["duplicate_pattern", "second_completed_selected"]
             return _finalize(ticket, s, dup, "consistent", "duplicate_payment", "high",
                              "payments_ops", True, reasons)
+        # One completed + one failed pair: customer sees double deduction but one leg
+        # actually failed → reclassify as payment_failed (inconsistent verdict —
+        # ledger contradicts the duplicate claim).
+        eligible = [t for t in history
+                    if (t.type or "").lower() in ("payment", "transfer")
+                    and t.amount is not None]
+        for a in eligible:
+            for b in eligible:
+                if a is b:
+                    continue
+                if abs((a.amount or 0) - (b.amount or 0)) >= 0.5:
+                    continue
+                if tu.normalize_counterparty(a.counterparty) != tu.normalize_counterparty(b.counterparty):
+                    continue
+                if ((a.status or "").lower() == "completed"
+                        and (b.status or "").lower() in ("failed", "pending")):
+                    reasons += ["no_clean_duplicate_pair", "one_leg_failed_reclassified"]
+                    return _finalize(ticket, s, b, "inconsistent", "payment_failed", "high",
+                                     "payments_ops", False, reasons)
         reasons.append("no_clean_duplicate_pair")
         return _finalize(ticket, s, None, "insufficient_data", "duplicate_payment", "medium",
                          "payments_ops", False, reasons)
