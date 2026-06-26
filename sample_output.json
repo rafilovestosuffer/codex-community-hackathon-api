@@ -1,0 +1,18 @@
+{
+  "ticket_id": "TKT-001",
+  "relevant_transaction_id": "TXN-9101",
+  "evidence_verdict": "consistent",
+  "case_type": "wrong_transfer",
+  "severity": "high",
+  "department": "dispute_resolution",
+  "agent_summary": "TXN-9101 for 5000: wrong_transfer claim, evidence consistent.",
+  "recommended_next_action": "Verify TXN-9101; if confirmed, initiate the transfer-reversal flow per policy.",
+  "customer_reply": "Thank you for reporting this. Our dispute team is reviewing the transfer; any eligible amount will be returned through official channels after verification. We will never ask for your PIN, OTP, or password — please do not share them with anyone.",
+  "human_review_required": true,
+  "confidence": 0.9,
+  "reason_codes": [
+    "case_type:wrong_transfer",
+    "matched_transaction",
+    "amount_or_counterparty_match"
+  ]
+}
